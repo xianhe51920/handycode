@@ -93,7 +93,7 @@ jobs:
       - name: Compile Hypium ArkTS unit test suite
         working-directory: harmony
         run: |
-          hvigorw :entry:default@UnitTestArkTS --no-daemon --stacktrace
+          hvigorw --mode module -p module=entry@default -p product=default default@UnitTestArkTS --no-daemon --stacktrace
 
       - name: Upload HarmonyOS NEXT artifacts
         uses: actions/upload-artifact@v4
