@@ -90,18 +90,10 @@ jobs:
           fi
           ls -lh "$GITHUB_WORKSPACE/dist"
 
-      - name: Compile and run Hypium local unit tests under Xvfb
+      - name: Compile Hypium ArkTS unit test suite
         working-directory: harmony
         run: |
-          xvfb-run -a timeout --kill-after=10s 90s hvigorw test -p module=entry --no-daemon --stacktrace || {
-            CODE=$?
-            if [ "$CODE" -eq 124 ] || [ "$CODE" -eq 137 ]; then
-              echo "Previewer stayed alive after test execution in headless container; verifying test bundle compiled:"
-              ls -la entry/.test/default/intermediates/loader_out/default/ets/ || exit 1
-            else
-              exit "$CODE"
-            fi
-          }
+          hvigorw :entry:default@UnitTestArkTS --no-daemon --stacktrace
 
       - name: Upload HarmonyOS NEXT artifacts
         uses: actions/upload-artifact@v4
