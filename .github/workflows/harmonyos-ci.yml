@@ -95,13 +95,12 @@ jobs:
           HAP_PATH=$(find entry/build -name "entry-default-unsigned.hap" -o -name "*.hap" | head -n 1)
           cp "$HAP_PATH" "$GITHUB_WORKSPACE/dist/HandyCode-${VERSION}-harmonyos-unsigned.hap"
           APP_PATH=$(find build/outputs -name "*.app" 2>/dev/null | head -n 1 || true)
-          if [ -n "$APP_PATH" ] && [ -f "$APP_PATH" ]; then
-            cp "$APP_PATH" "$GITHUB_WORKSPACE/dist/HandyCode-${VERSION}-harmonyos-unsigned.app"
-          fi
           cd "$GITHUB_WORKSPACE/dist"
           sha256sum "HandyCode-${VERSION}-harmonyos-unsigned.hap" > "HandyCode-${VERSION}-harmonyos-unsigned.hap.sha256"
-          if [ -f "HandyCode-${VERSION}-harmonyos-unsigned.app" ]; then
-            sha256sum "HandyCode-${VERSION}-harmonyos-unsigned.app" > "HandyCode-${VERSION}-harmonyos-unsigned.app.sha256"
+          if [ -n "$APP_PATH" ] && [ -f "$GITHUB_WORKSPACE/harmony/$APP_PATH" ]; then
+            cp "$GITHUB_WORKSPACE/harmony/$APP_PATH" "HandyCode-${VERSION}-harmonyos-unsigned.app"
+            zip -q "HandyCode-${VERSION}-harmonyos-unsigned-app.zip" "HandyCode-${VERSION}-harmonyos-unsigned.app"
+            sha256sum "HandyCode-${VERSION}-harmonyos-unsigned-app.zip" > "HandyCode-${VERSION}-harmonyos-unsigned-app.zip.sha256"
           fi
 
       - name: Sign HAP & APP automatically if Huawei Secrets are configured
@@ -156,7 +155,8 @@ jobs:
           cd "$GITHUB_WORKSPACE/dist"
           sha256sum "HandyCode-${VERSION}-harmonyos-signed.hap" > "HandyCode-${VERSION}-harmonyos-signed.hap.sha256"
           if [ -f "HandyCode-${VERSION}-harmonyos-signed.app" ]; then
-            sha256sum "HandyCode-${VERSION}-harmonyos-signed.app" > "HandyCode-${VERSION}-harmonyos-signed.app.sha256"
+            zip -q "HandyCode-${VERSION}-harmonyos-signed-app.zip" "HandyCode-${VERSION}-harmonyos-signed.app"
+            sha256sum "HandyCode-${VERSION}-harmonyos-signed-app.zip" > "HandyCode-${VERSION}-harmonyos-signed-app.zip.sha256"
           fi
 
       - name: Compile Hypium ArkTS unit test suite
@@ -180,6 +180,8 @@ jobs:
           fail_on_unmatched_files: false
           make_latest: false
           files: |
-            dist/HandyCode-${{ env.VERSION }}-harmonyos-*
+            dist/*.hap
+            dist/*.zip
+            dist/*.sha256
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -1,8 +1,8 @@
 # 顺手码 (HandyCode) 鸿蒙版 0.8.7 — 全版本安装与长效续签指南
 
-> **下载包说明**：本页提供两个原生 HarmonyOS NEXT 构建包：
+> **下载包说明**：本页提供两个原生 HarmonyOS NEXT 构建产物：
 > - **`HandyCode-0.8.7-harmonyos-unsigned.hap`**：个人侧载 / 自签名直装包（适合下方 **方案 A / 方案 B**，绝大多数用户只下这一个即可）。
-> - **`HandyCode-0.8.7-harmonyos-unsigned.app`**：华为 AppGallery Connect 内部测试 / 上架分发包（适合下方 **方案 C** 永久免续签方案）。
+> - **`HandyCode-0.8.7-harmonyos-unsigned-app.zip`**（解压后为 `.app`）：华为 AppGallery Connect 内部测试 / 上架分发包（适合下方 **方案 C** 永久免续签方案）。
 
 ---
 
