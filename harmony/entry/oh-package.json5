@@ -1,0 +1,10 @@
+{
+  "name": "entry",
+  "version": "0.8.7",
+  "description": "HandyCode main entry module",
+  "main": "",
+  "author": "fairycrane",
+  "license": "GPL-3.0-only",
+  "dependencies": {
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "app": {
+    "bundleName": "com.fairycrane.handycode",
+    "vendor": "fairycrane",
+    "versionCode": 41,
+    "versionName": "0.8.7",
+    "icon": "$media:app_icon",
+    "label": "$string:app_name"
+  }
+}
