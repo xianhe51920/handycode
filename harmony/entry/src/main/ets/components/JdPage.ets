@@ -349,7 +349,7 @@ struct JdIdentityCard {
       Stack({ alignContent: Alignment.Center }) {
         if (this.webMounted) {
           Web({ src: JdUrlPolicy.IDENTITY, controller: this.controller })
-            .key('jd_identity_web_' + this.webKey)
+            .id('jd_identity_web_' + this.webKey)
             .width('100%')
             .height('100%')
             .backgroundColor(Color.Transparent)
@@ -873,7 +873,7 @@ export struct JdPage {
       .width('100%')
       .alignItems(VerticalAlign.Center)
     }
-    .key('jd_parcel_' + idx + '_' + (order.id ?? ''))
+    .id('jd_parcel_' + idx + '_' + (order.id ?? ''))
     .width('100%')
     .alignItems(HorizontalAlign.Start)
   }
@@ -883,7 +883,7 @@ export struct JdPage {
       // Background / Login Orders WebView
       if (this.webMounted) {
         Web({ src: JdUrlPolicy.ORDERS, controller: this.controller })
-          .key('jd_orders_web_' + this.webKey)
+          .id('jd_orders_web_' + this.webKey)
           .width('100%')
           .height('100%')
           .backgroundColor(AppTheme.bg(this.dark))

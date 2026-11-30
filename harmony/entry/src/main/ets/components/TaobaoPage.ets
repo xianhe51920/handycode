@@ -676,7 +676,7 @@ export struct TaobaoPage {
     Stack() {
       if (this.webMounted) {
         Web({ src: UrlPolicy.TAOBAO_ENTRY, controller: this.controller })
-          .key('taobao_web_' + this.webKey)
+          .id('taobao_web_' + this.webKey)
           .width('100%')
           .height('100%')
           .backgroundColor(Color.Transparent)
@@ -928,38 +928,44 @@ export struct TaobaoPage {
           .backgroundColor(AppTheme.surface(this.dark))
           .alignItems(VerticalAlign.Center)
 
-          Web({ src: this.inlineTargetUrl, controller: this.inlineController })
-            .key('taobao_inline_' + this.inlineKey)
-            .width('100%')
-            .layoutWeight(1)
-            .backgroundColor(AppTheme.bg(this.dark))
-            .javaScriptAccess(true)
-            .domStorageAccess(true)
-            .fileAccess(false)
-            .darkMode(WebDarkMode.Off)
-            .onControllerAttached(() => {
-              this.inlineAttached = true;
-            })
-            .onLoadIntercept((event) => {
-              if (!event) {
-                return false;
-              }
-              const target = event.data.getRequestUrl();
-              return target !== 'about:blank' && !UrlPolicy.isAllowed(target);
-            })
-            .onPageEnd(() => {
-              if (this.inlineAttached && this.phoneThemeScript.length > 0) {
-                try {
-                  this.inlineController.runJavaScript(
-                    this.phoneThemeScript + '\nHandyCodePhoneTheme.setDark(' + (this.dark ? 'true' : 'false') + ');'
-                  );
-                } catch (_err) {}
-              }
-            })
-            .onWindowExit(() => {
-              this.closeInline();
-              this.refreshAfterExternalLogin();
-            })
+          ForEach(
+            [this.inlineKey],
+            (_k: number) => {
+              Web({ src: this.inlineTargetUrl, controller: this.inlineController })
+                .id('taobao_inline_' + this.inlineKey)
+                .width('100%')
+                .layoutWeight(1)
+                .backgroundColor(AppTheme.bg(this.dark))
+                .javaScriptAccess(true)
+                .domStorageAccess(true)
+                .fileAccess(false)
+                .darkMode(WebDarkMode.Off)
+                .onControllerAttached(() => {
+                  this.inlineAttached = true;
+                })
+                .onLoadIntercept((event) => {
+                  if (!event) {
+                    return false;
+                  }
+                  const target = event.data.getRequestUrl();
+                  return target !== 'about:blank' && !UrlPolicy.isAllowed(target);
+                })
+                .onPageEnd(() => {
+                  if (this.inlineAttached && this.phoneThemeScript.length > 0) {
+                    try {
+                      this.inlineController.runJavaScript(
+                        this.phoneThemeScript + '\nHandyCodePhoneTheme.setDark(' + (this.dark ? 'true' : 'false') + ');'
+                      );
+                    } catch (_err) {}
+                  }
+                })
+                .onWindowExit(() => {
+                  this.closeInline();
+                  this.refreshAfterExternalLogin();
+                })
+            },
+            (k: number) => 'taobao_inline_slot_' + k
+          )
         }
         .width('100%')
         .height('100%')

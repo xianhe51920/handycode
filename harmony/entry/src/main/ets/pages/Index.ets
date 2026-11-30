@@ -295,7 +295,7 @@ struct Index {
       return;
     }
     const name = Index.TAB_NAMES[page];
-    AlertDialog.show({
+    this.getUIContext().showAlertDialog({
       title: '退出' + name + '登录？',
       message: '只清除当前平台在应用内的登录态，不影响其他平台。',
       autoCancel: true,
@@ -345,7 +345,7 @@ struct Index {
     if (SiteDataClearer.shared.isBusy) {
       return;
     }
-    AlertDialog.show({
+    this.getUIContext().showAlertDialog({
       title: '重置淘宝登录态？',
       message: '只清除应用内淘宝和菜鸟的站点缓存与登录态，不影响拼多多和京东。清除后将自动重新加载淘宝页面。',
       autoCancel: true,
@@ -400,7 +400,7 @@ struct Index {
     Column() {
       // Top Header
       Row() {
-        Stack({ alignContent: Alignment.CenterStart }) {
+        Stack({ alignContent: Alignment.Start }) {
           ForEach(
             Index.TAB_NAMES,
             (name: string, idx: number) => {
@@ -583,7 +583,7 @@ struct Index {
       // Bottom Liquid Glass Bar
       LiquidGlassBar({
         dark: this.dark,
-        position: this.motionPos,
+        scrollPosition: this.motionPos,
         selected: this.selected,
         onSelect: (idx: number) => {
           this.selectPage(idx);

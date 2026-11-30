@@ -3,7 +3,7 @@ import { AppTheme } from '../common/AppTheme';
 @Component
 export struct LiquidGlassBar {
   @Prop dark: boolean = false;
-  @Prop position: number = 1;
+  @Prop scrollPosition: number = 1;
   @Prop selected: number = 1;
   onSelect: (index: number) => void = () => {};
   onScrubBegan: () => void = () => {};
@@ -20,7 +20,7 @@ export struct LiquidGlassBar {
   private indicatorWidth(): number {
     const innerW = Math.max(160, this.pillWidth - 8);
     const slotW = innerW / this.titles.length;
-    const frac = Math.abs(this.position - Math.round(this.position));
+    const frac = Math.abs(this.scrollPosition - Math.round(this.scrollPosition));
     const stretch = 1 + 0.14 * Math.sin(Math.PI * Math.min(1, frac * 2));
     return Math.min(innerW, Math.max(40, slotW) * stretch);
   }
@@ -28,12 +28,12 @@ export struct LiquidGlassBar {
   private indicatorLeft(): number {
     const slotW = this.slotSpan();
     const indW = this.indicatorWidth();
-    const centerX = 4 + (this.position + 0.5) * slotW;
+    const centerX = 4 + (this.scrollPosition + 0.5) * slotW;
     return Math.min(Math.max(3, centerX - indW / 2), Math.max(3, this.pillWidth - indW - 3));
   }
 
   private labelColor(index: number): string {
-    const nearest = Math.round(this.position);
+    const nearest = Math.round(this.scrollPosition);
     return index === nearest ? AppTheme.accentText(this.dark) : AppTheme.muted(this.dark);
   }
 

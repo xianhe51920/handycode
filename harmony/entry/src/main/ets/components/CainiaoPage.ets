@@ -346,7 +346,7 @@ export struct CainiaoPage {
     Stack() {
       if (this.webMounted) {
         Web({ src: UrlPolicy.CAINIAO_ENTRY, controller: this.controller })
-          .key('cainiao_web_' + this.webKey)
+          .id('cainiao_web_' + this.webKey)
           .width('100%')
           .height('100%')
           .backgroundColor(Color.Transparent)

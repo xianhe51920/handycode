@@ -404,7 +404,7 @@ export struct PddPage {
       Stack() {
         if (this.webMounted) {
           Web({ src: UrlPolicy.PDD_ENTRY, controller: this.controller })
-            .key('pdd_web_' + this.webKey)
+            .id('pdd_web_' + this.webKey)
             .width('100%')
             .height('100%')
             .backgroundColor(Color.Transparent)
