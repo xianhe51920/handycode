@@ -2,15 +2,15 @@
   "string": [
     {
       "name": "module_desc",
-      "value": "顺手码主模块"
+      "value": "码上取 HandyCode 主模块"
     },
     {
       "name": "EntryAbility_desc",
-      "value": "顺手码取件页"
+      "value": "码上取取件页"
     },
     {
       "name": "EntryAbility_label",
-      "value": "顺手码"
+      "value": "HandyCode"
     }
   ]
 }

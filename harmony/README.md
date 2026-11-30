@@ -1,6 +1,6 @@
-# 顺手码 (HandyCode) — HarmonyOS NEXT 版 (`0.8.7`)
+# 码上取 (HandyCode) — HarmonyOS NEXT 版 (`0.8.7`)
 
-本目录包含 **顺手码 (HandyCode)** 的原生 **HarmonyOS NEXT (Stage 模型 / ArkTS + ArkWeb)** 工程，功能、安全边界、主题视觉与版本号（`0.8.7` / `versionCode 41` / `com.fairycrane.handycode`）与 Android 主线及 iOS 分支完全对齐。
+本目录包含 **码上取 (HandyCode)** 的原生 **HarmonyOS NEXT (Stage 模型 / ArkTS + ArkWeb)** 工程，功能、安全边界、主题视觉与版本号（`0.8.7` / `versionCode 41` / `com.fairycrane.handycode`）与 Android 主线及 iOS 分支完全对齐。
 
 👉 **普通用户安装、自签名与永久免续签完整教程请直接阅读：[docs/releases/harmonyos-guide.md](../docs/releases/harmonyos-guide.md)**
 
