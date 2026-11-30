@@ -5,3 +5,5 @@
 /.hvigor/
 /.idea/
 /local.properties
+/signing/
+../signing/
