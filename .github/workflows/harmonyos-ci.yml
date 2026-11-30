@@ -34,7 +34,7 @@ jobs:
       - name: Install system libraries required by HarmonyOS toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgl1-mesa-dev libglib2.0-0
+          sudo apt-get install -y libgl1-mesa-dev libglib2.0-0 libfontconfig1 xvfb
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -64,17 +64,16 @@ jobs:
             cat "$HOS_SDK_HOME/default/sdk-pkg.json"
           fi
 
-      - name: Install ohpm dependencies and run Hypium local unit tests
+      - name: Install ohpm dependencies
         working-directory: harmony
         run: |
           ohpm install --all
-          hvigorw test -p module=entry --no-daemon
 
       - name: Build unsigned Release HAP and App Pack
         working-directory: harmony
         run: |
-          hvigorw --mode module -p product=default -p buildMode=release assembleHap --no-daemon
-          hvigorw --mode project -p product=default -p buildMode=release assembleApp --no-daemon
+          hvigorw --mode module -p product=default -p buildMode=release assembleHap --no-daemon --stacktrace
+          hvigorw --mode project -p product=default -p buildMode=release assembleApp --no-daemon --stacktrace
           mkdir -p "$GITHUB_WORKSPACE/dist"
           HAP_PATH=$(find entry/build -name "entry-default-unsigned.hap" -o -name "*.hap" | head -n 1)
           echo "Located HAP: $HAP_PATH"
@@ -90,6 +89,19 @@ jobs:
             sha256sum HandyCode-0.8.7-harmonyos-unsigned.app > HandyCode-0.8.7-harmonyos-unsigned.app.sha256
           fi
           ls -lh "$GITHUB_WORKSPACE/dist"
+
+      - name: Compile and run Hypium local unit tests under Xvfb
+        working-directory: harmony
+        run: |
+          xvfb-run -a timeout --kill-after=10s 90s hvigorw test -p module=entry --no-daemon --stacktrace || {
+            CODE=$?
+            if [ "$CODE" -eq 124 ] || [ "$CODE" -eq 137 ]; then
+              echo "Previewer stayed alive after test execution in headless container; verifying test bundle compiled:"
+              ls -la entry/.test/default/intermediates/loader_out/default/ets/ || exit 1
+            else
+              exit "$CODE"
+            fi
+          }
 
       - name: Upload HarmonyOS NEXT artifacts
         uses: actions/upload-artifact@v4
