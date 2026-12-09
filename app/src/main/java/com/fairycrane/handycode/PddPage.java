@@ -46,14 +46,23 @@ final class PddPage extends LinearLayout {
     private String compatibilityScript;
     private String phoneThemeScript;
     private String loginClientScript;
+    private String qrVerifyScript;
     private final Runnable openClient;
+    private final Runnable openScannerApp;
     private final Runnable requestLogout;
     private final java.util.function.Consumer<Boolean> sessionChanged;
     private final Map<String, byte[]> cachedAssets = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Object qrSaveLock = new Object();
+    private final java.util.concurrent.atomic.AtomicBoolean qrSaveInFlight = new java.util.concurrent.atomic.AtomicBoolean(false);
     private boolean destroyed;
     private volatile boolean bundleAdjusted;
     private boolean sawLogin, returnedAfterLogin;
     private boolean layoutWorkflow;
+    private boolean loginModalOpen;
+    private long lastQrSaveTime;
+    private android.net.Uri lastSavedQrUri;
+    private String authBaselineToken;
+    private final Runnable authCookieWatch = this::checkAuthCookieComplete;
     private boolean projectionActive;
     private boolean prewarming;
     private Runnable onSettled;
@@ -76,9 +85,10 @@ final class PddPage extends LinearLayout {
         web.evaluateJavascript(ScanCodeVisibility.SCRIPT, callback);
     }
 
-    PddPage(Context context, Runnable openClient, java.util.function.Consumer<Boolean> sessionChanged, Runnable requestLogout) {
+    PddPage(Context context, Runnable openClient, Runnable openScannerApp, java.util.function.Consumer<Boolean> sessionChanged, Runnable requestLogout) {
         super(context);
         this.openClient = openClient;
+        this.openScannerApp = openScannerApp;
         this.sessionChanged = sessionChanged;
         this.requestLogout = requestLogout;
         setOrientation(VERTICAL);
@@ -117,7 +127,9 @@ final class PddPage extends LinearLayout {
                 + WebAssets.readText(assets, "pdd-layout.js");
             loginClientScript = WebAssets.readText(assets, "login-agreements.js") + "\n"
                 + WebAssets.readText(assets, "pdd-login-client.js") + "\n"
-                + WebAssets.readText(assets, "pdd-login-notice.js");
+                + WebAssets.readText(assets, "pdd-login-notice.js") + "\n"
+                + WebAssets.readText(assets, "pdd-qr-login.js");
+            qrVerifyScript = WebAssets.readText(assets, "pdd-qr-verify.js");
         } catch (java.io.IOException unavailable) {
             actions.setVisibility(View.VISIBLE);
             status.setText("无法读取网页兼容资源，请重新安装");
@@ -293,7 +305,12 @@ final class PddPage extends LinearLayout {
         prewarming = false;
         cover.setAnimating(cover.getVisibility() == View.VISIBLE);
         setProjectionActive(true);
-        if (web != null) { web.onResume(); syncDark(web); return; }
+        if (web != null) {
+            web.onResume();
+            syncDark(web);
+            if (UrlPolicy.isPddAuthPage(web.getUrl())) scheduleAuthCookieWatch();
+            return;
+        }
         ensureWeb();
     }
 
@@ -373,26 +390,52 @@ final class PddPage extends LinearLayout {
                 boolean login = UrlPolicy.isPddLoginPage(url);
                 if (login) sessionChanged.accept(false);
                 showCover();
+                if (UrlPolicy.isPddHomeRedirect(url)) {
+                    authBaselineToken = null;
+                    stopAuthCookieWatch();
+                    layoutWorkflow = false;
+                    loginModalOpen = false;
+                    actions.setVisibility(View.GONE);
+                    view.stopLoading();
+                    view.post(() -> { if (!destroyed && web == view) view.loadUrl(ENTRY); });
+                    return;
+                }
                 if (UrlPolicy.isPddAllowed(url) && "/mdkd/cellPhoneList".equals(android.net.Uri.parse(url).getPath())) {
                     cover.setOpeningPhoneManagement(true);
                 }
                 layoutWorkflow = false;
+                loginModalOpen = false;
                 boolean packagePage = isPackageUrl(url);
                 applyViewport(view, packagePage);
                 packageNavigation = packagePage;
                 actions.setVisibility(View.GONE);
-                if (packagePage) postDelayed(() -> {
-                    if (!destroyed && navigation == expected && cover.getVisibility() == View.VISIBLE && cover.getAlpha() == 1f) {
-                        actions.setVisibility(View.VISIBLE);
-                        status.setText("页面暂未就绪，请点重试");
-                    }
-                }, 18000);
+                if (packagePage) {
+                    authBaselineToken = null;
+                    stopAuthCookieWatch();
+                    postDelayed(() -> {
+                        if (!destroyed && navigation == expected && cover.getVisibility() == View.VISIBLE && cover.getAlpha() == 1f) {
+                            actions.setVisibility(View.VISIBLE);
+                            status.setText("页面暂未就绪，请点重试");
+                        }
+                    }, 18000);
+                }
                 if (!UrlPolicy.isPddAllowed(url)) {
+                    stopAuthCookieWatch();
                     view.stopLoading();
                     status.setText("请留在拼多多官方网页完成登录");
                 } else {
                     boolean identity = android.net.Uri.parse(url).getPath().startsWith("/mdkd/");
-                    if (android.net.Uri.parse(url).getPath().contains("login")) sawLogin = true;
+                    if (login) {
+                        sawLogin = true;
+                        returnedAfterLogin = false;
+                        authBaselineToken = readPddAccessToken();
+                        scheduleAuthCookieWatch();
+                    } else if (UrlPolicy.isPddVerificationPage(url)) {
+                        sawLogin = true;
+                        returnedAfterLogin = false;
+                        if (authBaselineToken == null) authBaselineToken = readPddAccessToken();
+                        scheduleAuthCookieWatch();
+                    }
                     status.setText(identity ? "正在加载官方身份码…" : "请在官方网页完成登录或验证");
                 }
             }
@@ -411,8 +454,7 @@ final class PddPage extends LinearLayout {
                 CookieManager.getInstance().flush();
                 prepareLoginClientButton(view, url);
                 syncDark(view);
-                if (UrlPolicy.isPddAllowed(url) && "/index.html".equals(android.net.Uri.parse(url).getPath())
-                        && sawLogin && !returnedAfterLogin) {
+                if (UrlPolicy.isPddHomeRedirect(url)) {
                     returnedAfterLogin = true;
                     view.post(() -> { if (!destroyed && web == view) view.loadUrl(ENTRY); });
                     return;
@@ -468,6 +510,20 @@ final class PddPage extends LinearLayout {
                     resolveStationCoords(value.substring("__HANDYCODE_PDD_GEOCODE__:".length()));
                     return true;
                 }
+                if (web != null && UrlPolicy.isPddLoginPage(web.getUrl()) && value != null) {
+                    if (value.startsWith("__HANDYCODE_PDD_LOGIN_MODAL__:")) {
+                        loginModalOpen = "open".equals(value.substring("__HANDYCODE_PDD_LOGIN_MODAL__:".length()));
+                        return true;
+                    }
+                    if (value.startsWith("__HANDYCODE_PDD_QR_SAVE_OPEN__:")) {
+                        long now = android.os.SystemClock.elapsedRealtime();
+                        if (now - lastQrSaveTime >= 1200) {
+                            lastQrSaveTime = now;
+                            saveQrAndOpenPdd(value.substring("__HANDYCODE_PDD_QR_SAVE_OPEN__:".length()));
+                        }
+                        return true;
+                    }
+                }
                 if (web != null && isPackageUrl(web.getUrl()) && "__HANDYCODE_PDD_AUTH__:signed-in".equals(value)) {
                     sessionChanged.accept(true);
                     return true;
@@ -496,9 +552,42 @@ final class PddPage extends LinearLayout {
         web.loadUrl(ENTRY);
     }
 
+    private String readPddAccessToken() {
+        return UrlPolicy.extractCookieValue(
+            CookieManager.getInstance().getCookie("https://m.pinduoduo.net"),
+            "PDDAccessToken");
+    }
+
+    private void scheduleAuthCookieWatch() {
+        removeCallbacks(authCookieWatch);
+        if (!destroyed && !prewarming && web != null && UrlPolicy.isPddAuthPage(web.getUrl())) {
+            postDelayed(authCookieWatch, 350);
+        }
+    }
+
+    private void stopAuthCookieWatch() {
+        removeCallbacks(authCookieWatch);
+    }
+
+    private void checkAuthCookieComplete() {
+        removeCallbacks(authCookieWatch);
+        if (destroyed || prewarming || web == null || !UrlPolicy.isPddAuthPage(web.getUrl())) return;
+        String current = readPddAccessToken();
+        if (!current.isEmpty() && authBaselineToken != null && !current.equals(authBaselineToken)) {
+            authBaselineToken = null;
+            CookieManager.getInstance().flush();
+            web.loadUrl(ENTRY);
+            return;
+        }
+        scheduleAuthCookieWatch();
+    }
+
     private void prepareLoginClientButton(WebView view, String url) {
-        if (web == view && loginClientScript != null && UrlPolicy.isPddLoginPage(url)) {
+        if (web != view) return;
+        if (loginClientScript != null && UrlPolicy.isPddLoginPage(url)) {
             view.evaluateJavascript(loginClientScript, null);
+        } else if (qrVerifyScript != null && UrlPolicy.isPddVerificationPage(url)) {
+            view.evaluateJavascript(qrVerifyScript, null);
         }
     }
 
@@ -547,6 +636,98 @@ final class PddPage extends LinearLayout {
         }, "hc-pdd-geocode");
         t.setDaemon(true);
         t.start();
+    }
+
+    private void saveQrAndOpenPdd(String base64Png) {
+        if (destroyed || base64Png == null || base64Png.length() < 64 || base64Png.length() > 512000) return;
+        if (!qrSaveInFlight.compareAndSet(false, true)) return;
+        final Context appContext = getContext().getApplicationContext();
+        Thread t = new Thread(() -> {
+            android.graphics.Bitmap decoded = null;
+            android.graphics.Bitmap framed = null;
+            String errorToast = null;
+            boolean saved = false;
+            try {
+                byte[] raw = android.util.Base64.decode(base64Png, android.util.Base64.DEFAULT);
+                decoded = android.graphics.BitmapFactory.decodeByteArray(raw, 0, raw.length);
+                if (decoded == null || decoded.getWidth() < 64 || decoded.getHeight() < 64
+                        || decoded.getWidth() > 2048 || decoded.getHeight() > 2048) {
+                    errorToast = "二维码尚未准备好，请稍后重试";
+                } else {
+                    framed = android.graphics.Bitmap.createBitmap(640, 640, android.graphics.Bitmap.Config.ARGB_8888);
+                    android.graphics.Canvas canvas = new android.graphics.Canvas(framed);
+                    canvas.drawColor(android.graphics.Color.WHITE);
+                    android.graphics.Paint paint = new android.graphics.Paint();
+                    paint.setFilterBitmap(false);
+                    canvas.drawBitmap(decoded, null, new android.graphics.Rect(64, 64, 576, 576), paint);
+
+                    android.content.ContentResolver resolver = appContext.getContentResolver();
+                    android.net.Uri newUri = null;
+                    synchronized (qrSaveLock) {
+                        if (lastSavedQrUri != null) {
+                            try { resolver.delete(lastSavedQrUri, null, null); } catch (Exception ignored) {}
+                            lastSavedQrUri = null;
+                        }
+                        android.content.ContentValues values = new android.content.ContentValues();
+                        values.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME,
+                            "handycode_pdd_qr_" + System.currentTimeMillis() + ".png");
+                        values.put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png");
+                        if (android.os.Build.VERSION.SDK_INT >= 29) {
+                            values.put(android.provider.MediaStore.Images.Media.RELATIVE_PATH,
+                                android.os.Environment.DIRECTORY_PICTURES + "/HandyCode");
+                            values.put(android.provider.MediaStore.Images.Media.IS_PENDING, 1);
+                        }
+                        newUri = resolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+                        if (newUri == null) {
+                            errorToast = "无法保存到相册，请先截图再用拼多多扫码";
+                        } else {
+                            try (java.io.OutputStream out = resolver.openOutputStream(newUri)) {
+                                if (out == null || !framed.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)) {
+                                    throw new java.io.IOException("compress failed");
+                                }
+                                out.flush();
+                            } catch (Exception writeErr) {
+                                try { resolver.delete(newUri, null, null); } catch (Exception ignored) {}
+                                throw writeErr;
+                            }
+                            if (android.os.Build.VERSION.SDK_INT >= 29) {
+                                android.content.ContentValues done = new android.content.ContentValues();
+                                done.put(android.provider.MediaStore.Images.Media.IS_PENDING, 0);
+                                resolver.update(newUri, done, null, null);
+                            }
+                            lastSavedQrUri = newUri;
+                            saved = true;
+                        }
+                    }
+                }
+            } catch (SecurityException permissionDenied) {
+                errorToast = "缺少相册写入权限，请直接截图再用拼多多扫码";
+            } catch (Exception failed) {
+                if (errorToast == null) errorToast = "二维码保存失败，请直接截图再用拼多多扫码";
+            } finally {
+                if (decoded != null) decoded.recycle();
+                if (framed != null) framed.recycle();
+            }
+            final boolean ok = saved;
+            final String message = errorToast;
+            if (!post(() -> {
+                qrSaveInFlight.set(false);
+                if (destroyed) return;
+                if (ok) {
+                    openScannerApp.run();
+                } else if (message != null) {
+                    android.widget.Toast.makeText(appContext, message, android.widget.Toast.LENGTH_LONG).show();
+                }
+            })) {
+                qrSaveInFlight.set(false);
+            }
+        }, "hc-pdd-qr-save");
+        try {
+            t.setDaemon(true);
+            t.start();
+        } catch (Throwable startError) {
+            qrSaveInFlight.set(false);
+        }
     }
 
     private static final class BundleResult {
@@ -710,6 +891,8 @@ final class PddPage extends LinearLayout {
         sawLogin = false;
         returnedAfterLogin = false;
         bundleAdjusted = false;
+        authBaselineToken = null;
+        stopAuthCookieWatch();
         if (web == null) showPage();
         else web.loadUrl(ENTRY);
     }
@@ -717,6 +900,11 @@ final class PddPage extends LinearLayout {
     boolean goBack() {
         if (layoutWorkflow && web != null) {
             web.evaluateJavascript("window.HandyPddLayout&&window.HandyPddLayout.back()", null);
+            return true;
+        }
+        if (loginModalOpen && web != null && UrlPolicy.isPddLoginPage(web.getUrl())) {
+            loginModalOpen = false;
+            web.evaluateJavascript("window.HandyPddQrLogin&&window.HandyPddQrLogin.back()", null);
             return true;
         }
         if (web == null || !web.canGoBack()) return false;
@@ -744,15 +932,23 @@ final class PddPage extends LinearLayout {
     // Stop rebuilding cards on tab switches, while retaining the live WebView
     // and its compositor for an immediate, populated swipe preview.
     void idlePage() { prewarming = false; cover.setAnimating(false); setProjectionActive(false); }
-    void pausePage() { idlePage(); if (web != null) web.onPause(); }
+    void pausePage() { idlePage(); stopAuthCookieWatch(); if (web != null) web.onPause(); }
     void resumePage(boolean active) {
         if (active) prewarming = false;
         cover.setAnimating(active && cover.getVisibility() == View.VISIBLE);
-        if (web != null) web.onResume();
+        if (web != null) {
+            web.onResume();
+            if (active && UrlPolicy.isPddLoginPage(web.getUrl())) {
+                web.evaluateJavascript("window.HandyPddQrLogin&&window.HandyPddQrLogin.onResume()", null);
+            }
+            if (active && UrlPolicy.isPddAuthPage(web.getUrl())) scheduleAuthCookieWatch();
+        }
         setProjectionActive(active);
     }
     void resetSessionView() {
         navigation++;
+        stopAuthCookieWatch();
+        authBaselineToken = null;
         sessionChanged.accept(false);
         if (web != null) {
             web.stopLoading();
@@ -762,7 +958,7 @@ final class PddPage extends LinearLayout {
             web.destroy();
             web = null;
         }
-        pageCommitted = packageNavigation = layoutWorkflow = false;
+        pageCommitted = packageNavigation = layoutWorkflow = loginModalOpen = false;
         sawLogin = returnedAfterLogin = bundleAdjusted = false;
         actions.setVisibility(View.GONE);
         showCover();
@@ -771,6 +967,7 @@ final class PddPage extends LinearLayout {
     void destroyPage() {
         destroyed = true;
         stopPresentationWatch();
+        stopAuthCookieWatch();
         cover.setAnimating(false);
         cover.animate().cancel();
         cover.stopMorph();

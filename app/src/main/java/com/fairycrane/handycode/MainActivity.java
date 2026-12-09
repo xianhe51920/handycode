@@ -598,8 +598,8 @@ public final class MainActivity extends Activity {
         viewport.addView(browserFrame, new FrameLayout.LayoutParams(-1, -1));
 
         pinduoduoFrame = new FrameLayout(this);
-        pddPage = new PddPage(this, this::openPinduoduoIdentity, value -> setSignedIn(TAB_PDD, value),
-            () -> logoutPage(TAB_PDD));
+        pddPage = new PddPage(this, this::openPinduoduoIdentity, this::openPinduoduoApp,
+            value -> setSignedIn(TAB_PDD, value), () -> logoutPage(TAB_PDD));
         pddPage.setOnSettled(() -> onTabSettled(TAB_PDD));
         pinduoduoFrame.addView(pddPage, new FrameLayout.LayoutParams(-1, -1));
         viewport.addView(pinduoduoFrame, new FrameLayout.LayoutParams(-1, -1));
@@ -723,6 +723,39 @@ public final class MainActivity extends Activity {
             startActivity(direct);
         } catch (android.content.ActivityNotFoundException | SecurityException unavailable) {
             android.widget.Toast.makeText(this, "无法打开身份码，请先安装或更新拼多多 App",
+                android.widget.Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void openPinduoduoApp() {
+        Intent scanner = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(UrlPolicy.PDD_QR_SCAN_APP_LINK));
+        scanner.addCategory(Intent.CATEGORY_BROWSABLE);
+        scanner.setPackage(PDD_PACKAGE);
+        scanner.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            startActivity(scanner);
+            android.widget.Toast.makeText(this,
+                "二维码已存相册，请点「相册」选择最新二维码确认",
+                android.widget.Toast.LENGTH_LONG).show();
+            return;
+        } catch (android.content.ActivityNotFoundException | SecurityException ignored) {}
+
+        Intent launch = getPackageManager().getLaunchIntentForPackage(PDD_PACKAGE);
+        if (launch != null) {
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        } else {
+            launch = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("pinduoduo://com.xunmeng.pinduoduo/"));
+            launch.addCategory(Intent.CATEGORY_BROWSABLE);
+            launch.setPackage(PDD_PACKAGE);
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        }
+        try {
+            startActivity(launch);
+            android.widget.Toast.makeText(this,
+                "二维码已保存到相册，请在拼多多「扫一扫 → 相册」选择确认",
+                android.widget.Toast.LENGTH_LONG).show();
+        } catch (android.content.ActivityNotFoundException | SecurityException unavailable) {
+            android.widget.Toast.makeText(this, "二维码已保存到系统相册，可用其他设备打开拼多多扫码",
                 android.widget.Toast.LENGTH_LONG).show();
         }
     }

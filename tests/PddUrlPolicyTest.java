@@ -8,6 +8,7 @@ public final class PddUrlPolicyTest {
     }
     public static void main(String[] args) {
         String login = "https://m.pinduoduo.net/login.html?redirect=fixture";
+        expect(true, UrlPolicy.PDD_QR_SCAN_APP_LINK.startsWith("pinduoduo://com.xunmeng.pinduoduo/"));
         expect(true, UrlPolicy.opensPddIdentity(login, UrlPolicy.PDD_IDENTITY_APP_LINK, true, true));
         expect(false, UrlPolicy.opensPddIdentity(login, UrlPolicy.PDD_IDENTITY_APP_LINK, false, true));
         expect(false, UrlPolicy.opensPddIdentity(login, UrlPolicy.PDD_IDENTITY_APP_LINK, true, false));
@@ -53,6 +54,30 @@ public final class PddUrlPolicyTest {
                 "http://pfile.pddpic.com/mdkd/mdkd/_next/static/chunks/framework-abc123.js",
                 "https://pfile.pddpic.com/mdkd/mdkd/_next/static/chunks/framework-abc123.js/extra"})
             expect(false, UrlPolicy.isPddImmutableStaticAsset(url));
+        for (String url : new String[]{
+                "https://m.pinduoduo.net/psnl_verification.html?VerifyAuthToken=abc&from=qr_code_login",
+                "https://m.pinduoduo.net/login_verification.html",
+                "https://m.pinduoduo.net/login_verification_owner.html"}) {
+            expect(true, UrlPolicy.isPddVerificationPage(url));
+            expect(true, UrlPolicy.isPddAuthPage(url));
+        }
+        expect(true, UrlPolicy.isPddAuthPage("https://m.pinduoduo.net/login.html"));
+        for (String url : new String[]{
+                null,
+                "https://m.pinduoduo.net/mdkd/package?tab=ID_CODE",
+                "https://m.pinduoduo.net.evil.example/psnl_verification.html",
+                "http://m.pinduoduo.net/psnl_verification.html"}) {
+            expect(false, UrlPolicy.isPddVerificationPage(url));
+            expect(false, UrlPolicy.isPddAuthPage(url));
+        }
+        expect(true, UrlPolicy.isPddHomeRedirect("https://m.pinduoduo.net/"));
+        expect(true, UrlPolicy.isPddHomeRedirect("https://m.pinduoduo.net/index.html?from=login"));
+        expect(false, UrlPolicy.isPddHomeRedirect("https://m.pinduoduo.net/mdkd/package?tab=ID_CODE"));
+        expect(false, UrlPolicy.isPddHomeRedirect("https://m.pinduoduo.net.evil.example/index.html"));
+        expect(true, "tok_abc".equals(UrlPolicy.extractCookieValue("x=1; PDDAccessToken=tok_abc; y=2", "PDDAccessToken")));
+        expect(true, "v2=eq".equals(UrlPolicy.extractCookieValue("FakePDDAccessToken=bad; PDDAccessToken=v2=eq", "PDDAccessToken")));
+        expect(true, "".equals(UrlPolicy.extractCookieValue("FakePDDAccessToken=bad; PDDAccessToken=", "PDDAccessToken")));
+        expect(true, "".equals(UrlPolicy.extractCookieValue(null, "PDDAccessToken")));
         System.out.println("PASS: " + checked + " PDD navigation / public-bundle scope cases");
     }
 }

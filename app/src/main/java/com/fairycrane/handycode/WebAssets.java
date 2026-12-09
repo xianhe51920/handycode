@@ -15,7 +15,7 @@ final class WebAssets {
         "login-ready.js", "taobao.html", "refresh-controller.js", "pickup-motion.js",
         "login-agreements.js", "taobao-login-theme.js", "cainiao-layout.js",
         "pdd-same-origin.js", "pdd-section-refresh.js", "pdd-layout.js",
-        "pdd-login-client.js", "pdd-login-notice.js", "jd-orders.js",
+        "pdd-login-client.js", "pdd-login-notice.js", "pdd-qr-login.js", "pdd-qr-verify.js", "jd-orders.js",
         "jd-identity.js", "jd-login-theme.js"
     };
 

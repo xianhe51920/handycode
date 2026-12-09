@@ -3,7 +3,7 @@
  if (window.top !== window || location.origin !== 'https://m.pinduoduo.net' || location.pathname !== '/login.html') return;
  if (window.HandyPddLoginNotice) {window.HandyPddLoginNotice.update();return;}
  var queued=false;
- var message='拼多多网页登录与官方 App 登录可能互相挤下线。建议使用小号登录，再到「待取包裹 → 添加手机号」验证并添加大号的收件手机号，即可查看大号包裹。';
+ var message='推荐使用「一键扫码登录」：点击后自动存图并直达拼多多扫一扫，点「相册」选最新二维码确认即可与官方 App 同时在线不挤下线。若用手机号登录可能与 App 互挤（也可使用小号登录，再到「待取包裹 → 添加手机号」添加大号手机号）。';
  var css=`
 #hc-pdd-login-notice-style {display:none}
 #login .main.hc-pdd-login-surface {height:auto!important;min-height:100%}

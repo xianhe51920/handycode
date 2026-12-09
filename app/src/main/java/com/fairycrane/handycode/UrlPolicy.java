@@ -8,6 +8,7 @@ import java.util.Locale;
 public final class UrlPolicy {
     static final String LOCAL_LOGOUT_ACTION = "https://handycode.invalid/actions/logout";
     public static final String PDD_IDENTITY_APP_LINK = "pinduoduo://com.xunmeng.pinduoduo/mdkd/package?tab=ID_CODE";
+    public static final String PDD_QR_SCAN_APP_LINK = "pinduoduo://com.xunmeng.pinduoduo/qr_scan.html?show_album_button=true";
     public static final String TAOBAO_ENTRY =
         "https://pages-fast.m.taobao.com/wow/z/uniapp/1011717/last-mile-fe/end-collect-platform/identity-code";
     public static final String TAOBAO_PARCELS_ENTRY =
@@ -52,6 +53,39 @@ public final class UrlPolicy {
 
     public static boolean isPddLoginPage(String raw) {
         return isPddAllowed(raw) && "/login.html".equals(httpsUri(raw).getPath());
+    }
+
+    public static boolean isPddVerificationPage(String raw) {
+        URI uri = httpsUri(raw);
+        if (uri == null || !isPddAllowed(raw)) return false;
+        String path = uri.getPath();
+        return "/psnl_verification.html".equals(path)
+            || "/login_verification.html".equals(path)
+            || "/login_verification_owner.html".equals(path);
+    }
+
+    public static boolean isPddAuthPage(String raw) {
+        return isPddLoginPage(raw) || isPddVerificationPage(raw);
+    }
+
+    public static boolean isPddHomeRedirect(String raw) {
+        URI uri = httpsUri(raw);
+        if (uri == null || !isPddAllowed(raw)) return false;
+        String path = uri.getPath();
+        return "/".equals(path) || "/index.html".equals(path);
+    }
+
+    public static String extractCookieValue(String cookieHeader, String name) {
+        if (cookieHeader == null || cookieHeader.isEmpty() || name == null || name.isEmpty()) return "";
+        String[] parts = cookieHeader.split(";");
+        for (String part : parts) {
+            int eq = part.indexOf('=');
+            if (eq <= 0) continue;
+            if (name.equals(part.substring(0, eq).trim())) {
+                return part.substring(eq + 1).trim();
+            }
+        }
+        return "";
     }
 
     public static boolean opensPddIdentity(String current, String target, boolean mainFrame, boolean gesture) {

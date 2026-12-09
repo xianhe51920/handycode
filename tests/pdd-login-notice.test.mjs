@@ -13,6 +13,7 @@ let f=fixture();
 const input=f.document.querySelector('input'),form=f.document.querySelector('form');
 for(const sel of ['#login > .main','#login > .container']){
  const surface=f.document.querySelector(sel);assert.equal(surface.lastElementChild.className,'hc-pdd-login-notice');
+ assert.match(surface.lastElementChild.textContent,/扫码登录/);assert.match(surface.lastElementChild.textContent,/同时在线/);
  assert.match(surface.lastElementChild.textContent,/小号登录/);assert.match(surface.lastElementChild.textContent,/添加手机号/);
 }
 runInNewContext(script,f.context);assert.equal(f.document.querySelectorAll('.hc-pdd-login-notice').length,2);
