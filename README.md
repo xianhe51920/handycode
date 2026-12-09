@@ -6,10 +6,10 @@
 
 HandyCode is an unofficial Android app for viewing Cainiao identity codes, Taobao and Pinduoduo pickup information, and JD identity codes and pickup codes available in JD orders.
 
-最新正式版 **0.8.7**，支持 Android 8.0（API 26）及以上，目标 API 35。
+最新正式版 **0.8.8**，支持 Android 8.0（API 26）及以上，目标 API 35。
 
 - [下载最新 APK 与查看更新说明](https://github.com/xianhe51920/handycode/releases/latest)
-- [0.8.7 更新说明](docs/releases/0.8.7.md)
+- [0.8.8 更新说明](docs/releases/0.8.8.md)
 - [版本、包大小及签名证书摘要](release.json)
 
 安装包随 GitHub Releases 分发，仓库不跟踪构建产物。下载站是独立项目，不随本仓库发布。
@@ -25,7 +25,7 @@ HandyCode is an unofficial Android app for viewing Cainiao identity codes, Taoba
 
 四个平台的入口固定为「菜鸟 → 淘宝 → 拼多多 → 京东」。身份码、包裹各自刷新；支持点击和横向滑动切换、记忆上次标签、玻璃昼夜开关、可见条码自动提亮，以及卡片下方的当前平台退出入口。
 
-0.8.7 修复拼多多前端构建更新后「身份码」与「待取包裹」无法分段刷新的问题，将数字 chunk 与定位/HTTP 模块匹配改为基于结构与特征的动态适配。详情和验证边界见[更新说明](docs/releases/0.8.7.md)。
+0.8.8 新增拼多多「一键扫码登录」双端共存方案：点击后自动出码存相册并直达拼多多 App 原生「扫一扫」页，支持与官方 App 同时在线不互挤，并修复二次安全验证后停留验证页的问题。详情和验证边界见[更新说明](docs/releases/0.8.8.md)。
 
 ## 免责声明
 
@@ -39,7 +39,7 @@ HandyCode is an unofficial Android app for viewing Cainiao identity codes, Taoba
 2. 淘宝、拼多多和京东的身份码在上、待取包裹在下，整页一起滚动。菜鸟展示官方身份码，京东的包裹区展示商城订单中实际返回的取件码。
 3. 点击底部标签，或在内容区横向拖动切换平台。超过半屏或短距离快速滑动可完成切换。
 4. 每张卡片可单独刷新。登录后可在卡片下方点「退出登录」，结束该平台会话。淘宝退出后，菜鸟会提示先登录淘宝。
-5. 拼多多未登录时可直接打开官方 App 的身份码。若要在 HandyCode 内查看，建议用小号网页登录，再在「待取包裹」添加并验证大号的收件手机号。同一账号在网页和官方 App 重新登录时可能互相挤下线。
+5. 拼多多推荐在登录页使用「一键扫码登录」（点一下自动存图并直达拼多多 App「扫一扫 → 相册」确认），可与官方拼多多 App 同时保持登录不互相挤下线；也可在未登录时直接打开官方 App 的身份码，或用小号网页登录并在「待取包裹」添加大号收件手机号。同一账号直接使用网页短信/密码与官方 App 互登仍可能互挤。
 6. 应用会记住上次停留的平台，重新打开时直接回到该平台；从桌面快捷方式进入时，以快捷方式指定的平台为准。
 7. 点身份码卡片中的条码可在原卡片里旋转放大，再点一次恢复。放大时待取包裹卡片移到屏幕下方，向上滚动仍可查看。
 8. 在「待取包裹」标题旁点「添加手机号」，可打开平台官方号码管理。淘宝的号码管理和填写页嵌在应用中间，用系统返回逐级退出。
