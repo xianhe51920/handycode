@@ -38,7 +38,7 @@ final class JdIdentityCard extends LinearLayout {
     private WebView web;
     private String script = "", loginTheme = "", error = "", presentation = "";
     private boolean dark, active, prewarming, destroyed, inFlight, loginRequired, loginOpen, loginReady, signedIn, loading = true;
-    private boolean verification, codeShown;
+    private boolean codeShown;
     private int generation, contentHeight;
     private long deadline, loadingStarted;
     private final Runnable tick = new Runnable() {
@@ -116,8 +116,6 @@ final class JdIdentityCard extends LinearLayout {
     boolean wantsLogin() { return loginOpen; }
     boolean isSignedIn() { return signedIn; }
     boolean isLoading() { return loading; }
-    boolean blocksPageSwipe() { return loginOpen && verification; }
-
     void setDark(boolean value) {
         dark = value;
         GradientDrawable bg = new GradientDrawable();
@@ -187,11 +185,7 @@ final class JdIdentityCard extends LinearLayout {
                     try { resize(Integer.parseInt(text.substring(prefix.length()))); } catch (NumberFormatException ignored) {}
                     return true;
                 }
-                if (!loginUrl(web.getUrl())) return false;
-                if ("__HANDYCODE_JD_VERIFICATION__:open".equals(text)) verification = true;
-                else if ("__HANDYCODE_JD_VERIFICATION__:closed".equals(text)) verification = false;
-                else return false;
-                return true;
+                return false;
             }
             @Override public void onPermissionRequest(PermissionRequest request) { request.deny(); }
         });
@@ -201,7 +195,7 @@ final class JdIdentityCard extends LinearLayout {
             }
             @Override public boolean shouldOverrideUrlLoading(WebView view, String url) { return !JdUrlPolicy.allowed(url); }
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
-                generation++; inFlight = false; loginReady = false; verification = false;
+                generation++; inFlight = false; loginReady = false;
                 if (!JdUrlPolicy.allowed(url)) { view.stopLoading(); fail("已阻止非京东官方地址。"); return; }
                 loading = true; error = ""; loadingStarted = SystemClock.elapsedRealtime(); deadline = loadingStarted + 18000;
                 present(); sample();

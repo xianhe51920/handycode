@@ -18,7 +18,6 @@ import android.transition.TransitionManager;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.webkit.ConsoleMessage;
 import android.webkit.CookieManager;
 import android.webkit.PermissionRequest;
 import android.webkit.SslErrorHandler;
@@ -78,7 +77,6 @@ final class JdPage extends FrameLayout {
     }
     private boolean loginVisible;
     private boolean orderSignedIn, identitySignedIn;
-    private boolean verificationVisible;
     private int generation;
     private long lastProbe, deadline, loadingStarted;
     private String script = "", lastSnapshot = "", error = "";
@@ -287,16 +285,7 @@ final class JdPage extends FrameLayout {
         settings.setSupportMultipleWindows(false);
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
-        WebView loginView = web;
         web.setWebChromeClient(new WebChromeClient() {
-            @Override public boolean onConsoleMessage(ConsoleMessage message) {
-                if (web != loginView || !isLoginHost(loginView.getUrl())) return false;
-                String value = message.message();
-                if ("__HANDYCODE_JD_VERIFICATION__:open".equals(value)) verificationVisible = true;
-                else if ("__HANDYCODE_JD_VERIFICATION__:closed".equals(value)) verificationVisible = false;
-                else return false;
-                return true;
-            }
             @Override public void onPermissionRequest(PermissionRequest request) { request.deny(); }
         });
         web.setWebViewClient(new WebViewClient() {
@@ -376,7 +365,6 @@ final class JdPage extends FrameLayout {
         loadingStarted = SystemClock.elapsedRealtime();
         loading = true;
         loginVisible = false;
-        verificationVisible = false;
         error = "";
         deadline = SystemClock.elapsedRealtime() + 18000;
         if (!paused) armTimeout();
@@ -758,7 +746,8 @@ final class JdPage extends FrameLayout {
 
     void resumePage(boolean active) { if (active) showPage(); else pausePage(); }
 
-    boolean blocksPageSwipe() { return identity.blocksPageSwipe() || loginVisible && verificationVisible; }
+    /** The official login document owns horizontal drags, including its slider CAPTCHA. */
+    boolean blocksPageSwipe() { return JdSwipePolicy.blocksPageSwipe(identity.wantsLogin(), loginVisible); }
 
     void checkVisibleScanCode(android.webkit.ValueCallback<String> callback) {
         if (loginVisible) callback.onReceiveValue("false");
